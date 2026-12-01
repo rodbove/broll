@@ -157,6 +157,17 @@ pub enum Command {
         force: bool,
     },
 
+    /// Apply the current redaction rules to stored sessions
+    Redact {
+        /// Session IDs, prefixes, or names
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        ids: Vec<String>,
+
+        /// Redact all sessions
+        #[arg(long, default_value_t = false)]
+        all: bool,
+    },
+
     /// Export a session as a portable JSON file
     Export {
         /// Session ID, prefix, or name

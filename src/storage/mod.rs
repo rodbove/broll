@@ -118,6 +118,27 @@ pub fn delete_sessions(ids: &[String], force: bool) -> Result<()> {
     Ok(())
 }
 
+pub fn redact_sessions(ids: &[String], all: bool) -> Result<()> {
+    let db = Database::open()?;
+    let targets: Vec<Option<String>> = if all {
+        vec![None]
+    } else {
+        ids.iter()
+            .map(|id| db.resolve_session_id(id).map(Some))
+            .collect::<Result<_>>()?
+    };
+
+    let mut changed = 0;
+    for target in &targets {
+        changed += db.redact_chunks(target.as_deref(), crate::filter::redact)?;
+    }
+    if changed > 0 {
+        db.purge_free_space()?;
+    }
+    println!("Redacted {} chunk{}", changed, if changed == 1 { "" } else { "s" });
+    Ok(())
+}
+
 /// Export a session as a portable JSON file.
 pub fn export_session(id: &str, output: Option<PathBuf>) -> Result<()> {
     let db = Database::open()?;

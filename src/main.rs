@@ -48,6 +48,9 @@ fn main() -> Result<()> {
         Command::Rename { id, name } => {
             storage::rename_session(&id, &name)?;
         }
+        Command::Redact { ids, all } => {
+            storage::redact_sessions(&ids, all)?;
+        }
         Command::Export { id, output } => {
             storage::export_session(&id, output)?;
         }

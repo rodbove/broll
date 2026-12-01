@@ -232,6 +232,18 @@ Filtering is **on by default**. The following patterns are redacted:
 
 Use `--no-filter` to disable when you need to capture everything.
 
+Sessions recorded before a rule was added keep the old text. Run `broll redact` to apply the current rules to stored sessions:
+
+```bash
+# Redact one or more sessions
+broll redact a3f2 deploy-postmortem
+
+# Redact all sessions
+broll redact --all
+```
+
+The command also removes the old text from the database file.
+
 ## Keybindings
 
 ### View TUI

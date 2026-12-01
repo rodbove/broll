@@ -35,6 +35,7 @@
             <li><a href="#cmd-annotate">annotate</a></li>
             <li><a href="#cmd-rename">rename</a></li>
             <li><a href="#cmd-delete">delete</a></li>
+            <li><a href="#cmd-redact">redact</a></li>
             <li><a href="#cmd-export">export</a></li>
             <li><a href="#cmd-import">import</a></li>
             <li><a href="#cmd-stats">stats</a></li>
@@ -556,6 +557,32 @@
 <span class="opt">$</span> <span class="kw">broll delete</span> <span class="val">a3f2</span>               <span class="opt"># single session, confirms</span>
 <span class="opt">$</span> <span class="kw">broll delete</span> <span class="val">a3f2 7e91 c0ff</span>    <span class="opt"># multiple at once</span>
 <span class="opt">$</span> <span class="kw">broll delete</span> <span class="val">old-session</span> <span class="arg">--force</span> <span class="opt"># skip confirmation</span>
+        </div>
+      </div>
+
+      <!-- broll redact -->
+      <div class="cmd-ref" id="cmd-redact">
+        <div class="cmd-ref-header">
+          <span class="cmd-ref-name">broll redact</span>
+          <span class="cmd-ref-badge">Manage</span>
+        </div>
+        <p class="cmd-ref-desc">Apply the current redaction rules to stored sessions. Use it after an update adds new rules. The old text is also removed from the database file.</p>
+        <h4>Usage</h4>
+        <div class="syntax-block">
+<span class="kw">broll redact</span> <span class="arg">&lt;IDS...&gt;</span>
+<span class="kw">broll redact</span> <span class="arg">--all</span>
+        </div>
+        <h4>Options</h4>
+        <table class="options-table">
+          <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td>--all</td><td>Redact all sessions</td></tr>
+          </tbody>
+        </table>
+        <h4>Examples</h4>
+        <div class="syntax-block">
+<span class="opt">$</span> <span class="kw">broll redact</span> <span class="val">a3f2</span>      <span class="opt"># one session</span>
+<span class="opt">$</span> <span class="kw">broll redact</span> <span class="arg">--all</span>     <span class="opt"># every session</span>
         </div>
       </div>
 

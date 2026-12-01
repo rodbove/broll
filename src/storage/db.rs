@@ -341,6 +341,54 @@ impl Database {
         }
     }
 
+    pub fn redact_chunks(
+        &self,
+        session_id: Option<&str>,
+        redact: impl Fn(&str) -> String,
+    ) -> Result<usize> {
+        let rows: Vec<(i64, String)> = {
+            let mut stmt = self.conn.prepare(
+                "SELECT id, content FROM chunks WHERE ?1 IS NULL OR session_id = ?1 ORDER BY id",
+            )?;
+            stmt.query_map(params![session_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+
+        self.conn.execute_batch("BEGIN")?;
+        let result = (|| -> Result<usize> {
+            let mut changed = 0;
+            let mut update = self.conn.prepare("UPDATE chunks SET content = ?1 WHERE id = ?2")?;
+            for (id, content) in rows {
+                let redacted = redact(&content);
+                if redacted != content {
+                    update.execute(params![redacted, id])?;
+                    changed += 1;
+                }
+            }
+            Ok(changed)
+        })();
+
+        match result {
+            Ok(changed) => {
+                self.conn.execute_batch("COMMIT")?;
+                Ok(changed)
+            }
+            Err(e) => {
+                let _ = self.conn.execute_batch("ROLLBACK");
+                Err(e)
+            }
+        }
+    }
+
+    pub fn purge_free_space(&self) -> Result<()> {
+        self.conn.execute_batch(
+            "INSERT INTO chunks_fts(chunks_fts) VALUES ('optimize');
+             VACUUM;
+             PRAGMA wal_checkpoint(TRUNCATE);",
+        )?;
+        Ok(())
+    }
+
     pub fn end_session(&self, session_id: &str) -> Result<()> {
         let now = Utc::now().to_rfc3339();
         self.conn.execute(
@@ -968,6 +1016,48 @@ mod tests {
         let hits = db.search("error", &filter).unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].session.id, "sess-g1");
+    }
+
+    // --- redact_chunks ---
+
+    fn mask(text: &str) -> String {
+        text.replace("hunter2", "[REDACTED]")
+    }
+
+    fn seed_redact_db() -> Database {
+        let db = Database::open_in_memory().unwrap();
+        for id in ["sess-r1", "sess-r2"] {
+            db.create_session(&make_session(id, None)).unwrap();
+            db.insert_chunk(&make_chunk(id, "login --password hunter2", ChunkKind::Input))
+                .unwrap();
+            db.insert_chunk(&make_chunk(id, "welcome", ChunkKind::Output)).unwrap();
+        }
+        db
+    }
+
+    #[test]
+    fn redact_rewrites_changed_chunks_of_one_session() {
+        let db = seed_redact_db();
+
+        assert_eq!(db.redact_chunks(Some("sess-r1"), mask).unwrap(), 1);
+
+        let r1 = db.get_session_chunks("sess-r1").unwrap();
+        assert_eq!(r1[0].content, "login --password [REDACTED]");
+        assert_eq!(r1[1].content, "welcome");
+        let r2 = db.get_session_chunks("sess-r2").unwrap();
+        assert_eq!(r2[0].content, "login --password hunter2");
+    }
+
+    #[test]
+    fn redact_all_sessions_updates_search_index() {
+        let db = seed_redact_db();
+
+        assert_eq!(db.redact_chunks(None, mask).unwrap(), 2);
+        db.purge_free_space().unwrap();
+
+        assert!(db.search("hunter2", &SearchFilter::default()).unwrap().is_empty());
+        assert_eq!(db.search("login", &SearchFilter::default()).unwrap().len(), 2);
+        assert_eq!(db.redact_chunks(None, mask).unwrap(), 0);
     }
 
     // --- delete_session (transactional) ---
